@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+.venv/
+venv/
+env/
+
+# Local/runtime files
+*.log
+*.tmp
+.env
+.env.*
+
+# Generated conversion outputs
+*.lrc
+Converted_LRC.zip
+
+# Local media samples
+*.mp3
+*.flac
+*.wav
+*.m4a
+*.aac
+*.ogg
+
+# Project-local design notes, scratch specs, and private docs
+docs/

@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Audio Toolkit - VTT2LRC & Cover Injector</title>
+    <!-- Use Tailwind CSS for rapid and modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
+      body {
+        font-family: "Inter", sans-serif;
+        background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+        background-size: 400% 400%;
+        animation: gradient 15s ease infinite;
+        min-height: 100vh;
+        color: #fff;
+      }
+
+      @keyframes gradient {
+        0% {
+          background-position: 0% 50%;
+        }
+        50% {
+          background-position: 100% 50%;
+        }
+        100% {
+          background-position: 0% 50%;
+        }
+      }
+
+      .glassmorphism {
+        background: rgba(255, 255, 255, 0.05);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+      }
+
+      .dropzone-active {
+        border-color: #4ade80 !important;
+        background: rgba(74, 222, 128, 0.1) !important;
+      }
+
+      /* Hide scrollbar for standard look */
+      ::-webkit-scrollbar {
+        width: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.2);
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body class="flex flex-col items-center justify-center p-6">
+    <div
+      class="max-w-4xl w-full glassmorphism rounded-3xl p-8 transition-all duration-300"
+    >
+      <!-- Header -->
+      <h1
+        class="text-4xl font-bold text-center mb-2 bg-clip-text text-transparent bg-gradient-to-r from-teal-400 to-emerald-400"
+      >
+        Audio Toolkit API
+      </h1>
+      <p class="text-gray-300 text-center mb-8">
+        批量字幕处理 & 音频元数据注入
+      </p>
+
+      <!-- Tabs -->
+      <div class="flex justify-center mb-8 border-b border-gray-600">
+        <button
+          onclick="switchTab('vtt')"
+          id="tab-vtt"
+          class="px-6 py-3 font-semibold text-emerald-400 border-b-2 border-emerald-400 transition-colors"
+        >
+          VTT 转 LRC
+        </button>
+        <button
+          onclick="switchTab('cover')"
+          id="tab-cover"
+          class="px-6 py-3 font-semibold text-gray-400 hover:text-emerald-300 transition-colors"
+        >
+          专辑封面注入
+        </button>
+      </div>
+
+      <!-- VTT2LRC Pane -->
+      <div id="pane-vtt" class="block animate-fade-in text-center">
+        <div class="mb-6">
+          <!-- Dropzone (Web mode)-->
+          <div
+            id="dropzone-vtt"
+            class="border-2 border-dashed border-gray-500 rounded-2xl p-12 cursor-pointer hover:border-emerald-400 hover:bg-white/5 transition-all w-full flex flex-col justify-center items-center group"
+          >
+            <svg
+              class="w-16 h-16 text-gray-400 group-hover:text-emerald-400 mb-4 transition-colors"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+              ></path>
+            </svg>
+            <p class="text-lg font-medium">
+              将一组 <b>.VTT</b> 或 <b>.TXT</b> 文件直接拖拽至此处打包转换
+            </p>
+            <p class="text-sm text-gray-400 mt-2">
+              （此模式为浏览器上传，可生成压缩包下载）
+            </p>
+          </div>
+        </div>
+
+        <label class="flex items-center text-sm text-gray-300 mb-4 cursor-pointer gap-2 justify-center">
+            <input type="checkbox" id="vtt-trim-ext" class="form-checkbox text-emerald-500 rounded focus:ring-emerald-500 w-4 h-4 bg-gray-700 border-gray-600" checked>
+            <span>去除所有多余扩展名，统一输出为基础名 (例如: a.mp3.vtt -> a.lrc)</span>
+        </label>
+
+        <div class="flex items-center justify-center gap-4 my-8">
+          <hr class="w-1/4 border-gray-600" />
+          <span class="text-sm text-gray-400 font-medium"
+            >或使用原位直接处理 (推荐大数据量)</span
+          >
+          <hr class="w-1/4 border-gray-600" />
+        </div>
+
+        <p class="text-sm text-gray-300 mb-4 text-left">
+          💡
+          <b>批量极速模式：</b
+          >唤起本机对话框并自动遍历选中深层文件夹所有VTT/TXT转换为LRC，原目录下生成。
+        </p>
+
+        <button
+          onclick="pickVttFolder()"
+          class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-4 rounded-xl shadow-lg hover:shadow-emerald-500/50 transition-all flex justify-center items-center gap-2"
+        >
+          <svg
+            class="w-6 h-6"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"
+            ></path>
+          </svg>
+          在本地系统浏览并一键极速转换目录
+        </button>
+        <div id="vtt-result" class="text-sm mt-4 text-emerald-300"></div>
+      </div>
+
+      <!-- Cover Pane -->
+      <div id="pane-cover" class="hidden animate-fade-in text-center">
+        <div
+          class="bg-white/5 rounded-2xl p-6 border border-gray-700 text-left mb-6"
+        >
+          <h3 class="font-semibold text-xl mb-2 text-teal-300">
+            批量无损封面写入
+          </h3>
+          <p class="text-gray-300 text-sm mb-4">
+            为避免高清无损音频大文件（如 FLAC）在浏览器上传输导致卡顿，此功能为<b>本地原位处理</b>。后端
+            将直接修改您磁盘上的音频文件（增加 APIC
+            ID3/Vorbis 封面缓存）。
+          </p>
+          <ul class="list-disc list-inside text-sm text-gray-400 mb-6">
+            <li>支持的格式：`.mp3`, `.flac`, `.wav`</li>
+            <li>WAV 将写入 ID3v2/APIC 封面，是否显示取决于播放器兼容性。</li>
+            <li>将会跳过遇到错误权限的文件。</li>
+          </ul>
+
+          <button
+            onclick="pickCoverFolder()"
+            class="w-full bg-teal-600 hover:bg-teal-500 text-white font-semibold py-4 rounded-xl shadow-lg hover:shadow-teal-500/50 transition-all flex justify-center items-center gap-2"
+          >
+            <svg
+              class="w-6 h-6"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+              ></path>
+            </svg>
+            选择文件夹并为内部所有音频注入封面
+          </button>
+          <div
+            id="cover-result"
+            class="text-sm border-t border-gray-600 mt-4 pt-4 text-teal-300 leading-relaxed font-mono overflow-auto max-h-32"
+          ></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Script Logic -->
+    <script>
+      function switchTab(tab) {
+        document
+          .getElementById("pane-vtt")
+          .classList.toggle("hidden", tab !== "vtt");
+        document
+          .getElementById("pane-cover")
+          .classList.toggle("hidden", tab !== "cover");
+
+        const vttBtn = document.getElementById("tab-vtt");
+        const coverBtn = document.getElementById("tab-cover");
+
+        if (tab === "vtt") {
+          vttBtn.className =
+            "px-6 py-3 font-semibold text-emerald-400 border-b-2 border-emerald-400 transition-colors";
+          coverBtn.className =
+            "px-6 py-3 font-semibold text-gray-400 hover:text-emerald-300 transition-colors";
+        } else {
+          coverBtn.className =
+            "px-6 py-3 font-semibold text-teal-400 border-b-2 border-teal-400 transition-colors";
+          vttBtn.className =
+            "px-6 py-3 font-semibold text-gray-400 hover:text-teal-300 transition-colors";
+        }
+      }
+
+      /* ----- VTT DRAG AND DROP LOGIC (Web Mode) ----- */
+      const dropzoneVtt = document.getElementById("dropzone-vtt");
+      ["dragenter", "dragover", "dragleave", "drop"].forEach((eventName) => {
+        dropzoneVtt.addEventListener(eventName, preventDefaults, false);
+      });
+      function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+
+      ["dragenter", "dragover"].forEach((eventName) => {
+        dropzoneVtt.addEventListener(
+          eventName,
+          () => dropzoneVtt.classList.add("dropzone-active"),
+          false,
+        );
+      });
+      ["dragleave", "drop"].forEach((eventName) => {
+        dropzoneVtt.addEventListener(
+          eventName,
+          () => dropzoneVtt.classList.remove("dropzone-active"),
+          false,
+        );
+      });
+
+      dropzoneVtt.addEventListener("drop", async (e) => {
+        let dt = e.dataTransfer;
+        let items = dt.items;
+        let filesList = [];
+
+        // Collect all dragged files using webkitGetAsEntry to get directory items
+        dropzoneVtt.innerHTML = `<span class="animate-pulse">正在整理您的文件结构...</span>`;
+        for (let i = 0; i < items.length; i++) {
+          let item = items[i].webkitGetAsEntry();
+          if (item) {
+            await traverseFileTree(item, filesList);
+          }
+        }
+
+        const formData = new FormData();
+        const trimExt = document.getElementById("vtt-trim-ext").checked;
+        formData.append("trim_ext", trimExt);
+
+        filesList.forEach((file) => formData.append("files", file));
+
+        if (filesList.length === 0) {
+          dropzoneVtt.innerHTML = `<span class="text-red-400">没有任何匹配的 .vtt / .txt 文件被找到！</span>`;
+          setTimeout(() => resetVttDropzone(), 3000);
+          return;
+        }
+
+        dropzoneVtt.innerHTML = `<span class="animate-bounce">正在转换并打包 <b>${filesList.length}</b> 个文件...</span>`;
+
+        try {
+          const response = await fetch("/api/convert_upload", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (response.ok) {
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.style.display = "none";
+            a.href = url;
+            a.download = "Converted_LRC.zip";
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            dropzoneVtt.innerHTML = `<span class="text-green-400 font-bold">🎉 下载成功！</span>`;
+          } else {
+            dropzoneVtt.innerHTML = `<span class="text-red-400">服务器处理错误</span>`;
+          }
+        } catch (err) {
+          dropzoneVtt.innerHTML = `<span class="text-red-400">请求失败：${err}</span>`;
+        }
+        setTimeout(() => resetVttDropzone(), 4000);
+      });
+
+      function resetVttDropzone() {
+        dropzoneVtt.innerHTML = `
+                <svg class="w-16 h-16 text-gray-400 group-hover:text-emerald-400 mb-4 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                <p class="text-lg font-medium">将一组 <b>.VTT</b> 文件直接拖拽至此处打包转换</p>
+                <p class="text-sm text-gray-400 mt-2">（此模式为浏览器上传，结束后生成压缩包下载）</p>
+            `;
+      }
+
+      async function traverseFileTree(item, pathList) {
+        if (item.isFile) {
+          const file = await new Promise((resolve) => item.file(resolve));
+          if (file.name.endsWith(".vtt") || file.name.endsWith(".txt")) {
+            pathList.push(file);
+          }
+        } else if (item.isDirectory) {
+          let dirReader = item.createReader();
+          let entries = await new Promise((resolve) =>
+            dirReader.readEntries(resolve),
+          );
+          for (let i = 0; i < entries.length; i++) {
+            await traverseFileTree(entries[i], pathList);
+          }
+        }
+      }
+
+      /* ----- VTT LOCAL LOGIC ----- */
+      async function pickVttFolder() {
+        const btn = document.querySelector('button[onclick="pickVttFolder()"]');
+        const originalHTML = btn.innerHTML;
+        btn.innerHTML = `<svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>等待系统目录选择...`;
+        document.getElementById("vtt-result").innerText = "";
+
+        try {
+          let res = await fetch("/api/pick_folder");
+          let data = await res.json();
+
+          if (data.folder) {
+            btn.innerHTML = `正在扫描目录寻找 VTT/TXT 文件...`;
+            let scanRes = await fetch("/api/scan_vtt", {
+               method: "POST",
+               headers: { "Content-Type": "application/json" },
+               body: JSON.stringify({ path: data.folder }),
+            });
+              let scanData = await scanRes.json();
+              if (!scanRes.ok) {
+                throw new Error(scanData.detail || "扫描目录失败");
+              }
+            
+            if (scanData.total === 0) {
+              document.getElementById("vtt-result").innerText = `⚠️ 在选定目录下未找到任何需要转换的 .vtt 或 .txt 文件。`;
+              btn.innerHTML = originalHTML;
+              return;
+            }
+
+            let confirmMsg = `将在包含子文件夹的目录：\n${data.folder}\n\n检测到有 ${scanData.total} 个文件可被转换。\n\n部分文件示例：\n- ${scanData.samples.join('\\n- ')}`;
+            if (scanData.total > 10) {
+                confirmMsg += `\n...等等共计 ${scanData.total} 个文件。`;
+            }
+            confirmMsg += `\n\n是否确认执行批量转换？`;
+            
+            if (!confirm(confirmMsg)) {
+                document.getElementById("vtt-result").innerText = `转换操作已由用户取消。`;
+                btn.innerHTML = originalHTML;
+                return;
+            }
+
+            btn.innerHTML = `正在转换 ${data.folder}...`;
+            const trimExt = document.getElementById("vtt-trim-ext").checked;
+            let convertRes = await fetch("/api/convert_local", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ path: data.folder, trim_ext: trimExt }),
+            });
+            let convertData = await convertRes.json();
+            if (!convertRes.ok) {
+              throw new Error(convertData.detail || "转换失败");
+            }
+            document.getElementById("vtt-result").innerHTML =
+              `✅ ${convertData.message}`;
+          } else {
+            document.getElementById("vtt-result").innerText = `取消了选择`;
+          }
+        } catch (err) {
+          document.getElementById("vtt-result").innerText = `发生错误 ${err}`;
+        }
+
+        btn.innerHTML = originalHTML;
+      }
+
+      /* ----- COVER LOCAL LOGIC ----- */
+      async function pickCoverFolder() {
+        const btn = document.querySelector(
+          'button[onclick="pickCoverFolder()"]',
+        );
+        const originalHTML = btn.innerHTML;
+        btn.innerHTML = `<svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>正在等待主程序请求文件夹与包含的图片...`;
+        document.getElementById("cover-result").innerText = "";
+
+        try {
+          let res = await fetch("/api/pick_folder");
+          let data = await res.json();
+
+          if (data.folder) {
+            btn.innerHTML = `正在扫描目录寻找音频文件...`;
+            let scanRes = await fetch("/api/scan_audio", {
+               method: "POST",
+               headers: { "Content-Type": "application/json" },
+               body: JSON.stringify({ path: data.folder }),
+            });
+              let scanData = await scanRes.json();
+              if (!scanRes.ok) {
+                throw new Error(scanData.detail || "扫描目录失败");
+              }
+            
+            if (scanData.total === 0) {
+              document.getElementById("cover-result").innerText = `⚠️ 未能在目录中找到任何 .mp3、.flac 或 .wav 音频文件。`;
+              btn.innerHTML = originalHTML;
+              return;
+            }
+
+            let confirmMsg = `目录：\n${data.folder}\n\n一共检测到 ${scanData.total} 个音频文件。\n\n部分文件示例：\n- ${scanData.samples.join('\\n- ')}`;
+            if (scanData.total > 10) {
+                confirmMsg += `\n...等等总计 ${scanData.total} 首音频。`;
+            }
+            confirmMsg += `\n\n点击"确定"后将提示您选择一张图像(PNG/JPG)用于内嵌。是否继续？`;
+            
+            if (!confirm(confirmMsg)) {
+                document.getElementById("cover-result").innerText = `批量专辑封面注入已取消。`;
+                btn.innerHTML = originalHTML;
+                return;
+            }
+
+            btn.innerHTML = `请在弹出的系统对话框中选择图片文件...`;
+            let convertRes = await fetch("/api/embed_cover_local", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ path: data.folder }),
+            });
+
+            if (convertRes.status === 400) {
+              let errData = await convertRes.json();
+              document.getElementById("cover-result").innerText =
+                errData.detail || "操作已取消或失败";
+            } else {
+              let convertData = await convertRes.json();
+              document.getElementById("cover-result").innerHTML =
+                `🎶 完成注入！<br>${convertData.message}`;
+            }
+          } else {
+            document.getElementById("cover-result").innerText =
+              `已取消音乐文件夹选择`;
+          }
+        } catch (err) {
+          document.getElementById("cover-result").innerText = `发生错误 ${err}`;
+        }
+
+        btn.innerHTML = originalHTML;
+      }
+    </script>
+  </body>
+</html>
